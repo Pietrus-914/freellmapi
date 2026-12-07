@@ -508,6 +508,7 @@ export const platformColors: Record<string, string> = {
   aihorde:     '#dc2626',
   qianfan:     '#2932e1',
   volcengine:  '#00b8d9',
+  byteplus:    '#3b5bdb',
   longcat:     '#ffd100',
   xfyun:       '#1f6fd0',
   // Web search providers (#1174).

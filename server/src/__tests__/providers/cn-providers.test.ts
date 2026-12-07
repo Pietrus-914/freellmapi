@@ -25,6 +25,12 @@ const CN_PLATFORMS: { platform: Platform; baseUrl: string; envPrefixes: string[]
     jsonAliases: ['volcengine', 'volc', 'ark', 'doubao'],
   },
   {
+    platform: 'byteplus',
+    baseUrl: 'https://ark.ap-southeast.bytepluses.com/api/v3',
+    envPrefixes: ['BYTEPLUS_', 'MODELARK_'],
+    jsonAliases: ['byteplus', 'modelark'],
+  },
+  {
     platform: 'longcat',
     baseUrl: 'https://api.longcat.chat/openai/v1',
     envPrefixes: ['LONGCAT_'],

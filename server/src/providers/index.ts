@@ -700,6 +700,14 @@ register(new OpenAICompatProvider({
   baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
 }));
 
+// BytePlus ModelArk (ByteDance, international). Same Ark API as Volcengine,
+// overseas signup. Free tokens are a per-model trial grant.
+register(new OpenAICompatProvider({
+  platform: 'byteplus',
+  name: 'BytePlus ModelArk',
+  baseUrl: 'https://ark.ap-southeast.bytepluses.com/api/v3',
+}));
+
 // LongCat (Meituan / 美团). Daily free quota; the platform also speaks the
 // Anthropic wire format at /anthropic, which we do not use here.
 register(new OpenAICompatProvider({

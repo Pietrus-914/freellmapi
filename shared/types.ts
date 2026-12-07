@@ -302,6 +302,11 @@ export type Platform =
   // tokens/day/model), on top of a one-time 500K new-user grant. The strongest
   // recurring free tier of the four.
   | 'volcengine'
+  // BytePlus ModelArk (ByteDance, international) — OpenAI-compatible
+  // (https://ark.ap-southeast.bytepluses.com/api/v3). Same Ark API as
+  // Volcengine without the cn real-name requirement. Free tokens are a
+  // per-model trial grant, not a recurring quota.
+  | 'byteplus'
   // LongCat (Meituan / 美团) — OpenAI-compatible
   // (https://api.longcat.chat/openai/v1); also exposes an Anthropic-compatible
   // surface at /anthropic. Free tier is daily; the figure quoted at platform

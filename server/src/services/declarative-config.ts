@@ -91,6 +91,21 @@ const fallbackEntrySchema = z.object({
   enabled: z.boolean().optional(),
 });
 
+// A named routing chain ("auto:<name>" on /v1). The config owns a declared
+// chain outright: its models are replaced with this list, in this order, on
+// every apply, and it never follows the catalog (auto_include_new_models = 0).
+// Chains the config does not name are left alone.
+const RESERVED_CHAIN_NAMES = ['auto', 'smart', 'fast', 'cheap', 'budget', 'intelligence', 'speed', 'active', 'default'];
+const chainSchema = z.object({
+  name: z.string().min(1).max(20).regex(/^[a-zA-Z0-9-_]+$/)
+    .refine(n => !RESERVED_CHAIN_NAMES.includes(n.toLowerCase()), 'this chain name is reserved'),
+  models: z.array(z.object({
+    platform: z.string().min(1),
+    modelId: z.string().min(1),
+    endpoint: z.string().min(1).optional(),
+  })),
+});
+
 // First-run dashboard account. Created only while the users table is empty —
 // since declarative config is applied before the HTTP listener starts, an
 // `admin` entry closes the unauthenticated POST /api/auth/setup window
@@ -130,6 +145,7 @@ const declarativeConfigSchema = z.object({
   customProviders: z.array(customProviderSchema).optional(),
   models: z.array(modelSchema).optional(),
   fallback: z.array(fallbackEntrySchema).optional(),
+  chains: z.array(chainSchema).optional(),
   routing: z.object({
     strategy: z.enum(['priority', 'balanced', 'smartest', 'fastest', 'reliable', 'custom', 'decision']),
     weights: z.object({
@@ -160,6 +176,8 @@ export interface DeclarativeConfigResult {
   customModels: number;
   models: number;
   fallback: number;
+  /** Named chains written from a `chains` block. */
+  chains?: number;
   routing: boolean;
   /** Per-entry problems that were degraded to a skip instead of failing the apply (#600). */
   warnings: string[];
@@ -536,6 +554,41 @@ function applyFallbackEntry(db: Db, entry: z.infer<typeof fallbackEntrySchema>, 
   return true;
 }
 
+/**
+ * Create or rewrite one named chain. Models the database does not hold yet
+ * (a catalog row that has not synced) are skipped and reported, so the rest of
+ * the chain still routes; the next apply picks them up.
+ */
+function applyChain(db: Db, chain: z.infer<typeof chainSchema>, warn: (w: string) => void): void {
+  const existing = db.prepare('SELECT id FROM profiles WHERE LOWER(name) = LOWER(?)').get(chain.name) as { id: number } | undefined;
+  let profileId: number;
+  if (existing) {
+    profileId = existing.id;
+    db.prepare('UPDATE profiles SET auto_include_new_models = 0 WHERE id = ?').run(profileId);
+  } else {
+    const maxOrder = (db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS mx FROM profiles').get() as { mx: number }).mx;
+    const inserted = db.prepare(
+      "INSERT INTO profiles (name, emoji, color, type, sort_order, auto_include_new_models) VALUES (?, '', '#6366f1', 'custom', ?, 0)",
+    ).run(chain.name, maxOrder + 1);
+    profileId = Number(inserted.lastInsertRowid);
+  }
+  db.prepare('DELETE FROM profile_models WHERE profile_id = ?').run(profileId);
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO profile_models (profile_id, model_db_id, priority, enabled, disabled_by_retirement) VALUES (?, ?, ?, 1, 0)',
+  );
+  let priority = 0;
+  const missing: string[] = [];
+  for (const m of chain.models) {
+    const row = resolveDeclaredModel(db, m.platform, m.modelId, m.endpoint);
+    if (!row) {
+      missing.push(`${m.platform}/${m.modelId}`);
+      continue;
+    }
+    insert.run(profileId, row.id, ++priority);
+  }
+  if (missing.length > 0) warn(`chain '${chain.name}': ${missing.length} model(s) not in the catalog yet, skipped: ${missing.join(', ')}`);
+}
+
 export function applyDeclarativeConfig(input: unknown, source = 'inline'): DeclarativeConfigResult {
   const parsed = declarativeConfigSchema.safeParse(input);
   if (!parsed.success) {
@@ -603,6 +656,9 @@ export function applyDeclarativeConfig(input: unknown, source = 'inline'): Decla
         if (applyFallbackEntry(db, entry, i)) result.fallback++;
       });
     });
+    (parsed.data.chains ?? []).forEach((chain, i) => {
+      if (applyEntry(`chains[${i}]`, () => applyChain(db, chain, warn))) result.chains = (result.chains ?? 0) + 1;
+    });
     if (parsed.data.routing) {
       if (parsed.data.routing.weights) setCustomWeights(parsed.data.routing.weights);
       setRoutingStrategy(parsed.data.routing.strategy);
@@ -667,7 +723,7 @@ export function applyDeclarativeConfigFromEnv(): DeclarativeConfigResult {
   const result = applyDeclarativeConfig(loaded.value, loaded.source);
   console.log(
     `[config] applied ${loaded.source}: ${result.keys} keys, ${result.customModels} custom models, ` +
-      `${result.models} model edits, ${result.fallback} fallback rows${result.routing ? ', routing' : ''}` +
+      `${result.models} model edits, ${result.fallback} fallback rows${result.chains ? `, ${result.chains} chains` : ''}${result.routing ? ', routing' : ''}` +
       `${result.admin ? ', admin account created' : ''}${result.license ? ', license activation started' : ''}` +
       `${result.warnings.length > 0 ? `, ${result.warnings.length} entries skipped` : ''}`,
   );
