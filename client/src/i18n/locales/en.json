@@ -954,7 +954,25 @@
     "sortHint": "Sorting applies to the {count} loaded rows",
     "cacheHitRate": "Cache hit rate",
     "cacheSavedTokens": "{tokens} tokens saved",
-    "cacheHitRateHint": "{hits} hits vs {misses} misses since the server started · {requests} provider calls avoided"
+    "cacheHitRateHint": "{hits} hits vs {misses} misses since the server started · {requests} provider calls avoided",
+    "dailyLimits": {
+      "title": "Today vs free limits",
+      "totals": "Today: {requests} requests · {tokens} tokens",
+      "providerToday": "{requests} req · {tokens} tokens today",
+      "poolRequests": "Daily requests (whole account)",
+      "poolNeurons": "Daily neurons (whole account)",
+      "limitPerModel": "Daily limit per model",
+      "trialPerModel": "One-off trial tokens per model",
+      "resetIn": "resets in {hours} h {minutes} min",
+      "requestsToday": "Requests today",
+      "tokensToday": "Tokens today",
+      "neuronsToday": "Neurons today",
+      "trialTokens": "Trial tokens used",
+      "showIdle": "Show {count} models with no use today",
+      "hideIdle": "Hide models with no use today",
+      "error": "Could not load today’s usage.",
+      "footnote": "Counts only traffic that went through this router. Calls made elsewhere with the same keys are not included, so real usage can be higher."
+    }
   },
   "logs": {
     "title": "Logs",

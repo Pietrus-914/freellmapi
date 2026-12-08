@@ -36,6 +36,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/page-header'
+import { DailyLimitsPanel } from '@/components/daily-limits-panel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip as HoverTooltip } from '@/components/tooltip'
 import { SortableHeader } from '@/components/sortable-header'
@@ -755,6 +756,9 @@ export default function AnalyticsPage() {
       />
 
       <div className="space-y-6">
+        {/* Fork addition: today vs free limits, independent of the range toggle. */}
+        <DailyLimitsPanel />
+
         {/* Summary stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-4 gap-3">
           {summaryLoading ? (

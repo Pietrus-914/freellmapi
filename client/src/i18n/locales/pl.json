@@ -895,7 +895,25 @@
     "sortHint": "Sortowanie dotyczy {count} załadowanych wierszy",
     "cacheHitRate": "Współczynnik trafień pamięci podręcznej",
     "cacheSavedTokens": "Zaoszczędzono {tokens} tokenów",
-    "cacheHitRateHint": "{hits} trafień wobec {misses} chybień od startu serwera · uniknięto {requests} wywołań dostawcy"
+    "cacheHitRateHint": "{hits} trafień wobec {misses} chybień od startu serwera · uniknięto {requests} wywołań dostawcy",
+    "dailyLimits": {
+      "title": "Dzisiejsze zużycie a darmowe limity",
+      "totals": "Dziś: {requests} zapytań · {tokens} tokenów",
+      "providerToday": "dziś {requests} zapytań · {tokens} tokenów",
+      "poolRequests": "Zapytania dziennie (całe konto)",
+      "poolNeurons": "Neurony dziennie (całe konto)",
+      "limitPerModel": "Limit dzienny osobno dla modelu",
+      "trialPerModel": "Jednorazowe tokeny próbne na model",
+      "resetIn": "reset za {hours} h {minutes} min",
+      "requestsToday": "Zapytania dziś",
+      "tokensToday": "Tokeny dziś",
+      "neuronsToday": "Neurony dziś",
+      "trialTokens": "Zużyte tokeny próbne",
+      "showIdle": "Pokaż {count} modeli bez użycia dziś",
+      "hideIdle": "Ukryj modele bez użycia dziś",
+      "error": "Nie udało się wczytać dzisiejszego zużycia.",
+      "footnote": "Liczony jest tylko ruch, który przeszedł przez ten router. Zapytania wysłane tymi samymi kluczami z innych miejsc nie są tu widoczne, więc rzeczywiste zużycie może być wyższe."
+    }
   },
   "logs": {
     "title": "Logi",
