@@ -179,6 +179,13 @@ function ProviderBlock({ provider, now }: { provider: DailyLimitProvider; now: n
   )
 }
 
+// A provider is worth a block when it saw traffic today or has an allowance to
+// measure against. Keyless community providers with neither are only named.
+function isRelevant(p: DailyLimitProvider): boolean {
+  return p.requestsToday > 0 || p.pool !== null
+    || p.models.some(m => m.requestLimit !== null || (m.trialTokensUsed ?? 0) > 0)
+}
+
 export function DailyLimitsPanel() {
   const { t } = useI18n()
   const { data, isLoading, isError, dataUpdatedAt } = useQuery({
@@ -186,6 +193,10 @@ export function DailyLimitsPanel() {
     queryFn: () => apiFetch<DailyLimitsResponse>('/api/daily-limits'),
     refetchInterval: 30_000,
   })
+
+  const providers = [...(data?.providers ?? [])].sort((a, b) => b.requestsToday - a.requestsToday)
+  const shown = providers.filter(isRelevant)
+  const quiet = providers.filter(p => !isRelevant(p))
 
   return (
     <div className="rounded-3xl border bg-card">
@@ -213,11 +224,16 @@ export function DailyLimitsPanel() {
         ) : (
           <>
             <div className="divide-y">
-              {data.providers.map(p => (
+              {shown.map(p => (
                 <ProviderBlock key={p.platform} provider={p} now={dataUpdatedAt || Date.parse(data.generatedAt)} />
               ))}
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">{t('analytics.dailyLimits.footnote')}</p>
+            {quiet.length > 0 && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                {t('analytics.dailyLimits.quietProviders', { list: quiet.map(p => p.platform).join(', ') })}
+              </p>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">{t('analytics.dailyLimits.footnote')}</p>
           </>
         )}
       </div>

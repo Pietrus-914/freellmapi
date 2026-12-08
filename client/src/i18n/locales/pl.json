@@ -912,7 +912,8 @@
       "showIdle": "Pokaż {count} modeli bez użycia dziś",
       "hideIdle": "Ukryj modele bez użycia dziś",
       "error": "Nie udało się wczytać dzisiejszego zużycia.",
-      "footnote": "Liczony jest tylko ruch, który przeszedł przez ten router. Zapytania wysłane tymi samymi kluczami z innych miejsc nie są tu widoczne, więc rzeczywiste zużycie może być wyższe."
+      "footnote": "Liczony jest tylko ruch, który przeszedł przez ten router. Zapytania wysłane tymi samymi kluczami z innych miejsc nie są tu widoczne, więc rzeczywiste zużycie może być wyższe.",
+      "quietProviders": "Bez ruchu dziś i bez opublikowanego limitu dziennego: {list}"
     }
   },
   "logs": {

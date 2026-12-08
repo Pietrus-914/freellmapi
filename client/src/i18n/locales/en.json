@@ -971,7 +971,8 @@
       "showIdle": "Show {count} models with no use today",
       "hideIdle": "Hide models with no use today",
       "error": "Could not load today’s usage.",
-      "footnote": "Counts only traffic that went through this router. Calls made elsewhere with the same keys are not included, so real usage can be higher."
+      "footnote": "Counts only traffic that went through this router. Calls made elsewhere with the same keys are not included, so real usage can be higher.",
+      "quietProviders": "No traffic today and no published daily limit: {list}"
     }
   },
   "logs": {
