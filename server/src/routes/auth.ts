@@ -62,7 +62,7 @@ const loginSchema = z.object({
 // ── Brute-force throttle ──────────────────────────────────────────────────
 // Simple in-memory per-email limiter. A local single-user tool doesn't need a
 // distributed store; this just blunts online password guessing.
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 3;
 const LOCKOUT_MS = 15 * 60 * 1000;
 // Bound the map so a flood of distinct addresses cannot grow it without limit;
 // expired buckets are pruned opportunistically, mirroring the per-IP limiter in
@@ -73,7 +73,7 @@ const attempts = new Map<string, { count: number; lockedUntil: number }>();
 // The bucket key MUST be the same spelling verifyCredentials looks the user up
 // by. Keying on `.toLowerCase()` alone while the lookup also trimmed meant
 // " admin@example.com" authenticated against the admin row but landed in its
-// own bucket, so every whitespace variant handed the guesser another five
+// own bucket, so every whitespace variant handed the guesser another three
 // tries and the lockout never engaged.
 function throttleKey(email: string): string {
   return normalizeEmail(email);
@@ -557,6 +557,9 @@ authRouter.post('/reset-password', (req: Request, res: Response) => {
     return;
   }
   clearResetCode();
+  // A reset proves control of the install; failed logins from before it must
+  // not count against the new password, or one typo right after re-locks.
+  clearFailures(user.email);
   // Sign the operator straight in: the code already proved they control the
   // install, and sending them back to a login form that needs an email they
   // may not remember left them locked out after a successful reset (#1477).

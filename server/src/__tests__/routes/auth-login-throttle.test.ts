@@ -46,10 +46,10 @@ describe('login brute-force throttling', () => {
   // The lockout bucket has to be keyed on the same spelling verifyCredentials
   // resolves the user by (services/auth.ts normalizeEmail = trim+lowercase).
   // Keyed on `.toLowerCase()` alone, every whitespace variant of the address
-  // authenticated against the real row from its own fresh five-try bucket, so
+  // authenticated against the real row from its own fresh three-try bucket, so
   // the lockout could be side-stepped indefinitely.
   it('counts whitespace-padded spellings of an address in one bucket', async () => {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       const attempt = await login(EMAIL, `wrong-${i}`);
       expect(attempt.status).toBe(401);
     }
@@ -74,7 +74,7 @@ describe('login brute-force throttling', () => {
   // was the one that told the client nothing about when to come back.
   it('lockout 429 carries a Retry-After within the 15-minute window', async () => {
     const EMAIL2 = 'retry-after@example.com';
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       expect((await login(EMAIL2, `wrong-${i}`)).status).toBe(401);
     }
     const locked = await login(EMAIL2, 'wrong');
