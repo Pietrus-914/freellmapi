@@ -135,6 +135,7 @@ export type Platform =
   | 'septor'
   | 'clod'
   | 'speechify'
+  | 'elevenlabs'
   // Self-hosted TTS: shared 30K tokens/day and 1K API requests/month, no card.
   // Model rows arrive only through the signed, freshness-gated catalog.
   | 'freeai'

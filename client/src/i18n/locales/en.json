@@ -956,6 +956,8 @@
     "cacheSavedTokens": "{tokens} tokens saved",
     "cacheHitRateHint": "{hits} hits vs {misses} misses since the server started · {requests} provider calls avoided",
     "dailyLimits": {
+      "poolCredits": "Monthly credits (whole account)",
+      "resetInDays": "resets in {days} days",
       "title": "Today vs free limits",
       "totals": "Today: {requests} requests · {tokens} tokens",
       "providerToday": "{requests} req · {tokens} tokens today",

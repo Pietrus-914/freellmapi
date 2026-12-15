@@ -857,6 +857,38 @@ describe('media service', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('ElevenLabs sends text, model and a voice id, and returns the audio bytes', async () => {
+      addMedia('elevenlabs', 'eleven_test', 'audio'); addKey('elevenlabs');
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(Buffer.from('ID3audio'), { headers: { 'content-type': 'audio/mpeg' } }));
+      const result = await runSpeech('eleven_test', { input: 'Hej', voice: 'George' });
+      expect(result.audio.toString()).toBe('ID3audio');
+      expect(result.contentType).toBe('audio/mpeg');
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_128');
+      expect(new Headers(init?.headers).get('xi-api-key')).toBe('elevenlabs-test-key');
+      expect(JSON.parse(String(init?.body))).toEqual({ text: 'Hej', model_id: 'eleven_test' });
+      await runSpeech('eleven_test', { input: 'Hej', voice: 'alloy' });
+      expect(fetchMock.mock.calls[1][0]).toContain('/SAz9YHcvj6GT2YYXdXww?');
+      await runSpeech('eleven_test', { input: 'Hej', voice: 'AbCdEfGhIjKlMnOpQrSt' });
+      expect(fetchMock.mock.calls[2][0]).toContain('/AbCdEfGhIjKlMnOpQrSt?');
+    });
+
+    it('ElevenLabs wraps pcm as wav and rejects formats it cannot produce', async () => {
+      addMedia('elevenlabs', 'eleven_test', 'audio'); addKey('elevenlabs');
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(Buffer.alloc(100), { headers: { 'content-type': 'audio/pcm' } }));
+      const result = await runSpeech('eleven_test', { input: 'Hej', format: 'wav' });
+      expect(result.audio.toString('ascii', 0, 4)).toBe('RIFF');
+      expect(result.audio.length).toBe(144);
+      await expect(runSpeech('eleven_test', { input: 'Hej', format: 'flac' })).rejects.toMatchObject({ status: 400 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('ElevenLabs spent credits read as a quota, not as a bad key', async () => {
+      addMedia('elevenlabs', 'eleven_test', 'audio'); addKey('elevenlabs');
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ detail: { status: 'quota_exceeded', message: 'x' } }), { status: 401 }));
+      await expect(runSpeech('eleven_test', { input: 'Hej' })).rejects.toMatchObject({ status: 429 });
+    });
+
     it.each(['simba-3.0', 'simba-3.2'])('Speechify %s sends native fields and decodes JSON audio', async model => {
       addMedia('speechify', model, 'audio');
       addKey('speechify');

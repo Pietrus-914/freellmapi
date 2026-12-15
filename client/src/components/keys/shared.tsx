@@ -80,6 +80,7 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'router9', label: 'Router9 (shared monthly credits)', url: 'https://www.router9.com' },
   { value: 'septor', label: 'Septor Labs (daily free-model quota)', url: 'https://septorlabs.com/dashboard' },
   { value: 'clod', label: 'CLōD (shared daily free requests)', url: 'https://app.clod.io' },
+  { value: 'elevenlabs', label: 'ElevenLabs (10,000 free TTS credits per month)', url: 'https://elevenlabs.io/app/settings/api-keys' },
   { value: 'speechify', label: 'Speechify (monthly free TTS characters)', url: 'https://platform.speechify.ai' },
   { value: 'freeai', label: 'Free.ai (speech, transcription and embeddings)', url: 'https://free.ai/account/#api-keys' },
   { value: 'roboflow', label: 'Roboflow (CLIP embeddings; shared monthly credits)', url: 'https://app.roboflow.com' },

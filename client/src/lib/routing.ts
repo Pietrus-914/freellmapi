@@ -465,6 +465,7 @@ export const platformColors: Record<string, string> = {
   septor:       '#0891b2',
   clod:         '#16a34a',
   speechify:    '#7c3aed',
+  elevenlabs:   '#0f766e',
   freeai:       '#16a34a',
   roboflow:    '#6d28d9',
   blaze:        '#f97316',

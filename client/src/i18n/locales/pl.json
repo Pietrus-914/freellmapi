@@ -897,6 +897,8 @@
     "cacheSavedTokens": "Zaoszczędzono {tokens} tokenów",
     "cacheHitRateHint": "{hits} trafień wobec {misses} chybień od startu serwera · uniknięto {requests} wywołań dostawcy",
     "dailyLimits": {
+      "poolCredits": "Kredyty miesięcznie (całe konto)",
+      "resetInDays": "reset za {days} dni",
       "title": "Dzisiejsze zużycie a darmowe limity",
       "totals": "Dziś: {requests} zapytań · {tokens} tokenów",
       "providerToday": "dziś {requests} zapytań · {tokens} tokenów",

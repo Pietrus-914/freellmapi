@@ -22,6 +22,7 @@ import { assessProviderUrl } from '../lib/url-guard.js';
 import { isOnCooldown, setCooldown } from './ratelimit.js';
 import { markKeyHealthyFromRequest } from './health.js';
 import { SPEECHIFY_BASE_URL, SPEECHIFY_VERSION } from '../providers/speechify.js';
+import { ELEVENLABS_BASE_URL } from '../providers/elevenlabs.js';
 import { TYPHOON_BASE_URL } from '../providers/typhoon.js';
 import { BLAZE_BASE_URL } from '../providers/blaze.js';
 import { ELECTRONHUB_BASE_URL } from '../providers/electronhub.js';
@@ -43,7 +44,7 @@ import { meterCloudflare, type CloudflareNeuronCapError } from './cloudflare-neu
 
 /** Platforms with a media adapter below. catalog-sync gates media rows on this
  *  (decoupled from the chat provider registry — e.g. SiliconFlow is media-only). */
-export const MEDIA_PLATFORMS = new Set(['blaze', 'aihorde', 'xkiro', 'nvidia', 'pollinations', 'cloudflare', 'siliconflow', 'google', 'speechify', 'electronhub', 'freeai', 'kenari', 'plugsky', 'ovh', 'mistral', 'novai', 'varosity', 'rime', 'groq', 'freetts', 'typecast', 'cartesia', 'silvr', 'apify', 'hfspaces']);
+export const MEDIA_PLATFORMS = new Set(['blaze', 'aihorde', 'xkiro', 'nvidia', 'pollinations', 'cloudflare', 'siliconflow', 'google', 'speechify', 'elevenlabs', 'electronhub', 'freeai', 'kenari', 'plugsky', 'ovh', 'mistral', 'novai', 'varosity', 'rime', 'groq', 'freetts', 'typecast', 'cartesia', 'silvr', 'apify', 'hfspaces']);
 
 /** Video uses a dedicated optional catalog registry so binaries that predate
  *  this modality ignore the rows instead of accidentally ingesting them as
@@ -203,6 +204,30 @@ const GEMINI_OPENAI_VOICE_MAP: Record<string, string> = {
   marin: 'Aoede',         // breezy
   cedar: 'Kore',          // firm
 };
+
+// ElevenLabs addresses voices by opaque id. These are the premade voices every
+// account has, so callers can use the first name instead.
+const ELEVENLABS_VOICES: Record<string, string> = {
+  roger: 'CwhRBWXzGAHq8TQ4Fs17', sarah: 'EXAVITQu4vr4xnSDxMaL', laura: 'FGY2WhTYpPnrIDTdsKH5',
+  charlie: 'IKne3meq5aSn9XLyUdCD', george: 'JBFqnCBsd6RMkjVDRZzb', callum: 'N2lVS1w4EtoT3dr4eOWO',
+  river: 'SAz9YHcvj6GT2YYXdXww', harry: 'SOYHLrjzK2X1ezoPC6cr', liam: 'TX3LPaxmHKxFdv7VOQHJ',
+  alice: 'Xb7hH8MSUJpSbSDYk0k2', matilda: 'XrExE9yKIg1WjnnlVkGX', will: 'bIHbv24MWmeRgasZH58o',
+  jessica: 'cgSgspJ2msm6clMCkdW9', eric: 'cjVigY5qzO86Huf0OWal', bella: 'hpp4J3VqNfWAUOO0d1Us',
+  chris: 'iP95p4xoKVk53GoZ742B', brian: 'nPczCjzI2devNBz1zQrb', daniel: 'onwK4e9ZLuTAKqWW03F9',
+  lily: 'pFZP5JQG7iQjIQuC4Bku', adam: 'pNInz6obpgDQGcFmaJgB', bill: 'pqHfZKP75CvOlQylNhV4',
+};
+
+const ELEVENLABS_OPENAI_VOICE_MAP: Record<string, string> = {
+  alloy: 'river', ash: 'chris', ballad: 'george', coral: 'jessica', echo: 'eric', fable: 'george',
+  nova: 'sarah', onyx: 'brian', sage: 'matilda', shimmer: 'lily', verse: 'liam', marin: 'bella', cedar: 'daniel',
+};
+
+function elevenLabsVoice(requested?: string): string {
+  const raw = requested?.trim();
+  if (raw && /^[A-Za-z0-9]{20}$/.test(raw)) return raw; // a native voice id
+  const name = normalizedVoice(raw) ?? '';
+  return ELEVENLABS_VOICES[name] ?? ELEVENLABS_VOICES[ELEVENLABS_OPENAI_VOICE_MAP[name] ?? 'sarah'];
+}
 
 function normalizedVoice(voice?: string): string | undefined {
   const value = voice?.trim().toLowerCase();
@@ -1292,6 +1317,34 @@ async function callSpeechProvider(
       const audio = typeof j?.audio_data === 'string' ? Buffer.from(j.audio_data, 'base64') : Buffer.alloc(0);
       if (audio.length < 10 || !(audio.toString('ascii', 0, 3) === 'ID3' || (audio[0] === 255 && (audio[1] & 224) === 224))) throw new MediaError('Mistral returned no recognized MP3 audio', 502);
       return { audio, contentType: 'audio/mpeg' };
+    }
+    case 'elevenlabs': {
+      const format = p.format ?? 'mp3';
+      // wav is built here from pcm: ElevenLabs' own wav output needs a paid plan.
+      const outputs: Record<string, string> = { mp3: 'mp3_44100_128', opus: 'opus_48000_64', pcm: 'pcm_24000', wav: 'pcm_24000' };
+      const output = Object.hasOwn(outputs, format) ? outputs[format] : undefined;
+      if (!output) throw new MediaError('ElevenLabs supports mp3, opus, pcm and wav audio formats', 400);
+      let r: Response;
+      try {
+        r = await mediaFetch(`${ELEVENLABS_BASE_URL}/text-to-speech/${elevenLabsVoice(p.voice)}?output_format=${output}`, 'elevenlabs', 'audio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'xi-api-key': key ?? '' },
+          body: JSON.stringify({ text: p.input, model_id: row.model_id }),
+        });
+      } catch (err) {
+        // Spent credits are reported as a 401, which would otherwise read as a
+        // dead key and take the provider out of service.
+        if (err instanceof MediaError && err.status === 401 && /quota_exceeded/.test(err.message)) {
+          throw new MediaError('ElevenLabs monthly credits are used up', 429, 'quota_exceeded');
+        }
+        throw err;
+      }
+      const audio = await boundedMediaBody(r, MAX_SPEECH_BYTES);
+      if (audio.length === 0 || /json|text/.test(r.headers.get('content-type') ?? '')) {
+        throw new MediaError('ElevenLabs returned no audio', 502);
+      }
+      if (format === 'wav') return { audio: wrapPcmAsWav(audio, 24000), contentType: 'audio/wav' };
+      return { audio, contentType: contentTypeFor(format) };
     }
     case 'speechify': {
       const fmt = p.format ?? 'mp3';

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { getDb } from '../db/index.js';
+import { decrypt } from '../lib/crypto.js';
+import { fetchElevenLabsCredits, type ElevenLabsCredits } from '../providers/elevenlabs.js';
 
 /**
  * Today's usage against each provider's free allowance (fork addition).
@@ -89,13 +91,29 @@ export interface DailyLimitProvider {
   requestsToday: number;
   tokensToday: number;
   /** The account-wide daily pool, when the provider has one. */
-  pool: { metric: 'requests' | 'neurons'; used: number; limit: number } | null;
+  pool: { metric: 'requests' | 'neurons' | 'credits'; used: number; limit: number } | null;
   models: DailyLimitModel[];
 }
 
-dailyLimitsRouter.get('/', (_req: Request, res: Response) => {
-  const db = getDb();
+// ElevenLabs reports its own monthly balance, so unlike the rest of this page
+// the figure also covers use outside the router. The page polls, hence the cache.
+let creditsCache: { at: number; value: ElevenLabsCredits | null } | null = null;
+async function elevenLabsCredits(now: number): Promise<ElevenLabsCredits | null> {
+  const row = getDb().prepare(
+    "SELECT encrypted_key, iv, auth_tag FROM api_keys WHERE platform = 'elevenlabs' AND enabled = 1 ORDER BY id LIMIT 1",
+  ).get() as { encrypted_key: string; iv: string; auth_tag: string } | undefined;
+  if (!row) return null;
+  if (creditsCache && now - creditsCache.at < 60_000) return creditsCache.value;
+  let value: ElevenLabsCredits | null = null;
+  try { value = await fetchElevenLabsCredits(decrypt(row.encrypted_key, row.iv, row.auth_tag)); } catch { /* unreadable key */ }
+  creditsCache = { at: now, value };
+  return value;
+}
+
+dailyLimitsRouter.get('/', async (_req: Request, res: Response) => {
   const now = Date.now();
+  const credits = await elevenLabsCredits(now);
+  const db = getDb();
 
   const platforms = (db.prepare(
     'SELECT DISTINCT platform FROM api_keys WHERE enabled = 1 ORDER BY platform',
@@ -177,6 +195,8 @@ dailyLimitsRouter.get('/', (_req: Request, res: Response) => {
     let pool: DailyLimitProvider['pool'] = null;
     if (platform === 'cloudflare') {
       pool = { metric: 'neurons', used: Math.round(neuronsUsed), limit: CLOUDFLARE_FREE_NEURONS_PER_DAY };
+    } else if (platform === 'elevenlabs' && credits) {
+      pool = { metric: 'credits', used: credits.used, limit: credits.limit };
     } else if (accountWide) {
       const limit = Math.max(0, ...models.map(m => m.rpd_limit ?? 0));
       if (limit > 0) pool = { metric: 'requests', used: requestsToday, limit };
@@ -184,7 +204,8 @@ dailyLimitsRouter.get('/', (_req: Request, res: Response) => {
 
     return {
       platform,
-      resetsAt: new Date(dayStart + 24 * 60 * 60 * 1000).toISOString(),
+      resetsAt: (platform === 'elevenlabs' ? credits?.resetsAt : null)
+        ?? new Date(dayStart + 24 * 60 * 60 * 1000).toISOString(),
       requestsToday,
       tokensToday,
       pool,

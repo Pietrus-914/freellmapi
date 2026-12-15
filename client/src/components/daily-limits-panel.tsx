@@ -25,7 +25,7 @@ interface DailyLimitProvider {
   resetsAt: string
   requestsToday: number
   tokensToday: number
-  pool: { metric: 'requests' | 'neurons'; used: number; limit: number } | null
+  pool: { metric: 'requests' | 'neurons' | 'credits'; used: number; limit: number } | null
   models: DailyLimitModel[]
 }
 
@@ -104,7 +104,9 @@ function ProviderBlock({ provider, now }: { provider: DailyLimitProvider; now: n
               <span className="text-xs text-muted-foreground">
                 {provider.pool.metric === 'neurons'
                   ? t('analytics.dailyLimits.poolNeurons')
-                  : t('analytics.dailyLimits.poolRequests')}
+                  : provider.pool.metric === 'credits'
+                    ? t('analytics.dailyLimits.poolCredits')
+                    : t('analytics.dailyLimits.poolRequests')}
               </span>
               <Meter used={provider.pool.used} limit={provider.pool.limit} format={count} />
             </>
@@ -115,7 +117,9 @@ function ProviderBlock({ provider, now }: { provider: DailyLimitProvider; now: n
           )}
           {!hasTrial && (
             <span className="text-xs text-muted-foreground tabular-nums">
-              {t('analytics.dailyLimits.resetIn', { hours: reset.hours, minutes: reset.minutes })}
+              {reset.hours >= 48
+                ? t('analytics.dailyLimits.resetInDays', { days: Math.floor(reset.hours / 24) })
+                : t('analytics.dailyLimits.resetIn', { hours: reset.hours, minutes: reset.minutes })}
             </span>
           )}
         </div>
